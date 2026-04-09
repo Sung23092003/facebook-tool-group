@@ -5,7 +5,8 @@
   "description": "Tool scan và join groups, lên lịch đăng bài tự động",
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "scripting"
   ],
   "host_permissions": [
     "*://*.facebook.com/*"

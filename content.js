@@ -1,70 +1,86 @@
+// Inject script manually when tab is created
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status === 'complete' && tab.url && tab.url.includes('facebook.com/groups')) {
+    // Inject content script
+    chrome.scripting.executeScript({
+      target: { tabId: tabId },
+      files: ['content.js']
+    }).catch(() => {});
+  }
+});
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  console.log('Content script: received', request.action);
+  
   if (request.action === 'scrapeGroups') {
     const groups = [];
     const seenIds = new Set();
-
-    // Try different selectors to find group cards
-    const selectors = [
-      '[data-virtualized="false"]',
-      '[role="article"]',
-      'div[aria-label][role="group"]',
-      'div.x1n2onr6'
-    ];
-
-    const groupCards = document.querySelectorAll('[role="article"]');
+    
+    // Find all group cards - using the class provided by user
+    // The main container is: x9f619 x193iq5w x1miatn0 xsfy40s x1gan7if x1mfogq2
+    const groupCards = document.querySelectorAll('div.x9f619.x193iq5w');
+    
+    console.log('Found group cards:', groupCards.length);
     
     groupCards.forEach(card => {
+      // Find group link
       const groupLink = card.querySelector('a[href*="/groups/"]:not([href*="?__tn__"])');
-      if (groupLink) {
-        const match = groupLink.href.match(/facebook\.com\/groups\/([a-zA-Z0-9._-]+)/);
-        if (match && match[1]) {
-          const groupId = match[1];
-          if (!seenIds.has(groupId)) {
-            seenIds.add(groupId);
-            
-            let name = '';
-            const nameEl = card.querySelector('[dir="auto"]') || card.querySelector('h3');
-            if (nameEl) name = nameEl.textContent.trim();
-            
-            // Check for join button
-            let hasJoin = false;
-            const joinBtn = card.querySelector('[role="button"]');
-            if (joinBtn && joinBtn.textContent.includes('Tham gia')) {
-              hasJoin = true;
-            }
-            
-            groups.push({ id: groupId, name: name || groupId, hasJoin: hasJoin });
-          }
-        }
+      if (!groupLink) return;
+      
+      const match = groupLink.href.match(/facebook\.com\/groups\/([^/?]+)/);
+      if (!match) return;
+      
+      const groupId = match[1];
+      if (seenIds.has(groupId)) return;
+      seenIds.add(groupId);
+      
+      // Get group name
+      let name = groupLink.textContent.trim();
+      if (!name) {
+        const nameEl = card.querySelector('[dir="auto"]');
+        if (nameEl) name = nameEl.textContent.trim();
+      }
+      
+      // Check for join button
+      const joinBtn = card.querySelector('[role="button"]');
+      const hasJoinButton = joinBtn && joinBtn.textContent.includes('Tham gia');
+      
+      if (name || groupId) {
+        groups.push({ 
+          id: groupId, 
+          name: name || groupId,
+          hasJoin: hasJoinButton
+        });
       }
     });
-
+    
     console.log('Scraped groups:', groups.length);
     sendResponse({ groups: groups });
+    return true;
   }
 
   if (request.action === 'joinGroup') {
-    const { index } = request;
-    
-    // Find all join buttons
+    // Find join buttons
     const joinButtons = document.querySelectorAll('[role="button"]');
-    let clicked = false;
+    console.log('Total buttons:', joinButtons.length);
     
+    let joined = false;
     joinButtons.forEach(btn => {
-      const text = btn.textContent.toLowerCase();
-      if (text.includes('tham gia') && !text.includes('đã')) {
+      const text = btn.textContent.trim();
+      if (text === 'Tham gia' && !btn.closest('[aria-disabled="true"]')) {
         try {
           btn.click();
-          clicked = true;
           console.log('Clicked join button');
-        } catch (e) {
-          console.log('Error:', e);
+          joined = true;
+        } catch(e) {
+          console.log('Click error:', e.message);
         }
       }
     });
     
-    sendResponse({ success: clicked });
+    sendResponse({ success: joined });
+    return true;
   }
-
+  
   return true;
 });

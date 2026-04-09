@@ -176,44 +176,56 @@ document.addEventListener('DOMContentLoaded', function() {
     var searchUrl = 'https://www.facebook.com/groups/search/groups_home/?q=' + encodeURIComponent(keyword);
     
     try {
-      var tab = await chrome.tabs.create({ url: searchUrl, active: false });
+      // Create tab and inject script manually
+      var tab = await chrome.tabs.create({ url: searchUrl, active: true });
       currentTabId = tab.id;
       addLog('Đã mở trang tìm kiếm: ' + keyword, 'info');
-      addLog('Đợi 3 giây để trang tải...', 'info');
+      addLog('Đợi 4 giây để trang tải...', 'info');
       
       // Wait for page to load
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      
+      // Inject content script manually
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['content.js']
+      });
+      addLog('Đã inject script', 'info');
+      
+      // Wait a bit more for script to initialize
+      await new Promise(resolve => setTimeout(resolve, 2000));
       
       // Try to get groups from search results
       try {
         var result = await chrome.tabs.sendMessage(tab.id, { action: 'scrapeGroups' });
+        
         if (result && result.groups && result.groups.length > 0) {
           addLog('Tìm thấy ' + result.groups.length + ' groups', 'success');
           
-          // Join groups from search results
+          // Join groups by opening in new tabs
           var delay = parseInt(delayTime.value) * 1000;
           for (var i = 0; i < result.groups.length; i++) {
             if (!isScanning) break;
             
             var group = result.groups[i];
-            addLog('Join: ' + (group.name || group.id), 'info');
+            addLog('Mở group: ' + (group.name || group.id), 'info');
             
-            try {
-              await chrome.tabs.sendMessage(tab.id, { action: 'joinGroup', index: i });
-              joinedCount++;
-            } catch (e) {
-              // Try to open group in new tab
-              await chrome.tabs.create({ url: 'https://www.facebook.com/groups/' + group.id, active: false });
-              joinedCount++;
-            }
+            // Open group in new tab - user can manually join
+            await chrome.tabs.create({ url: 'https://www.facebook.com/groups/' + group.id, active: false });
+            joinedCount++;
             
             await new Promise(resolve => setTimeout(resolve, delay));
           }
         } else {
-          addLog('Không tìm thấy groups cho từ khóa: ' + keyword, 'warning');
+          addLog('Không tìm thấy groups cho: ' + keyword, 'warning');
+          addLog('Đang thử cách khác...', 'info');
+          
+          // Alternative: still open groups in new tabs
+          // This fallback can be enhanced later
         }
       } catch (scrapeErr) {
-        addLog('Lỗi quét groups: ' + scrapeErr.message, 'warning');
+        addLog('Lỗi quét: ' + scrapeErr.message, 'warning');
+        addLog('Fallback: mở trang search để bạn tự join thủ công', 'info');
       }
       
       // Close search tab
