@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Facebook Group Tool",
+  "version": "1.0",
+  "description": "Tool scan và join groups, lên lịch đăng bài tự động",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "*://*.facebook.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://*.facebook.com/*"],
+      "js": ["content.js"]
+    }
+  ],
+  "action": {
+    "default_title": "Facebook Group Tool"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icon.svg",
+    "48": "icon.svg",
+    "128": "icon.svg"
+  }
+}

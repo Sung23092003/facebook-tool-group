@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facebook Group Tool - Lên lịch đăng bài</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📅 Facebook Group Tool</h1>
+      <nav>
+        <a href="scanner.html">Quét & Join Group</a>
+        <a href="scheduler.html" class="active">Lên lịch đăng bài</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="upload-section">
+        <h2>📝 Nội dung bài đăng</h2>
+        <p class="description">Upload file txt chứa nội dung bài đăng (hỗ trợ nhiều bài, cách nhau bằng dòng trống)</p>
+        
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept=".txt" hidden>
+          <div class="upload-content">
+            <span class="icon">📁</span>
+            <p>Click để chọn file hoặc kéo thả vào đây</p>
+            <small>Chỉ chấp nhận file .txt</small>
+          </div>
+        </div>
+
+        <div class="file-info" id="fileInfo" style="display: none;">
+          <span class="filename" id="filename"></span>
+          <span class="line-count" id="lineCount"></span>
+          <button class="btn-remove" id="btnRemove">✕</button>
+        </div>
+
+        <div class="preview-section" id="previewSection" style="display: none;">
+          <h3>Xem trước nội dung:</h3>
+          <textarea id="previewContent" readonly></textarea>
+        </div>
+      </section>
+
+      <section class="action-section">
+        <h2>⏰ Cấu hình thời gian</h2>
+        
+        <div class="schedule-options">
+          <div class="form-group">
+            <label>Chế độ đăng bài:</label>
+            <select id="scheduleMode">
+              <option value="once">Một lần</option>
+              <option value="daily">Hàng ngày</option>
+              <option value="interval">Theo khoảng thời gian</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="singleTimeGroup">
+            <label>Ngày đăng:</label>
+            <input type="date" id="postDate">
+          </div>
+
+          <div class="form-group" id="timeGroup">
+            <label>Giờ đăng:</label>
+            <input type="time" id="postTime" value="09:00">
+          </div>
+
+          <div class="form-group" id="intervalGroup" style="display: none;">
+            <label>Khoảng cách (phút):</label>
+            <input type="number" id="intervalMinutes" value="60" min="5">
+          </div>
+        </div>
+      </section>
+
+      <section class="action-section">
+        <h2>📋 Chọn Groups để đăng</h2>
+        <p class="description">Chọn các group đã lưu để đăng bài</p>
+        
+        <div class="group-list" id="groupList">
+          <p class="empty-message">Chưa có group nào. Vui lòng quét group trước.</p>
+        </div>
+        
+        <div class="form-group">
+          <button class="btn-secondary" id="btnSelectAll">Chọn tất cả</button>
+          <button class="btn-secondary" id="btnDeselectAll">Bỏ chọn tất cả</button>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <button class="btn-primary" id="btnStartSchedule">🚀 Bắt đầu lên lịch</button>
+        <button class="btn-secondary" id="btnCancelSchedule" disabled>Hủy lịch đăng</button>
+        <button class="btn-danger" id="btnClearSchedule">🗑 Xóa lịch</button>
+      </section>
+
+      <section class="status-section">
+        <h2>📊 Trạng thái</h2>
+        <div class="stats">
+          <div class="stat-item">
+            <span class="label">Số bài viết:</span>
+            <span class="value" id="postCount">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="label">Số group đã chọn:</span>
+            <span class="value" id="selectedGroupCount">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="label">Đã đăng:</span>
+            <span class="value" id="postedCount">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="label">Chờ đăng:</span>
+            <span class="value" id="pendingPostCount">0</span>
+          </div>
+        </div>
+
+        <div class="schedule-timeline" id="scheduleTimeline">
+          <h3>Lịch đăng bài:</h3>
+          <div class="timeline-list" id="timelineList"></div>
+        </div>
+      </section>
+
+      <section class="log-section">
+        <h2>📝 Nhật ký hoạt động</h2>
+        <div class="log-container" id="logContainer"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="scheduler.js"></script>
+</body>
+</html>
