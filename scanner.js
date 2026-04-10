@@ -45,11 +45,19 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateStats() {
     totalGroupsEl.textContent = groups.length;
     joinedCountEl.textContent = joinedCount;
-    pendingCountEl.textContent = groups.length - currentIndex;
+    pendingCountEl.textContent = Math.max(0, groups.length - currentIndex);
     errorCountEl.textContent = errorCount;
     var progress = groups.length > 0 ? (currentIndex / groups.length) * 100 : 0;
     progressBar.style.width = progress + '%';
-    progressText.textContent = currentIndex > 0 ? 'Đang xử lý ' + currentIndex + '/' + groups.length : 'Chưa bắt đầu';
+    
+    if (currentIndex >= groups.length && groups.length > 0) {
+      progressText.textContent = 'Hoàn thành ' + groups.length + '/' + groups.length;
+      progressBar.style.width = '100%';
+    } else if (isScanning) {
+      progressText.textContent = 'Đang xử lý ' + (currentIndex + 1) + '/' + groups.length;
+    } else {
+      progressText.textContent = currentIndex > 0 ? 'Đã dừng ở ' + currentIndex + '/' + groups.length : 'Chưa bắt đầu';
+    }
   }
 
   uploadArea.addEventListener('click', function() { fileInput.click(); });
@@ -165,6 +173,7 @@ document.addEventListener('DOMContentLoaded', function() {
       isScanning = false;
       btnStartScan.disabled = false;
       btnStopScan.disabled = true;
+      updateStats();
       addLog('Hoàn thành! Đã join ' + joinedCount + ' groups', 'success');
       return;
     }
@@ -177,13 +186,14 @@ document.addEventListener('DOMContentLoaded', function() {
     
     try {
       // Create tab and inject script manually
-      var tab = await chrome.tabs.create({ url: searchUrl, active: true });
+      // Create tab in background to not interrupt user
+      var tab = await chrome.tabs.create({ url: searchUrl, active: false });
       currentTabId = tab.id;
-      addLog('Đã mở trang tìm kiếm: ' + keyword, 'info');
-      addLog('Đợi 4 giây để trang tải...', 'info');
+      addLog('Đã mở trang tìm kiếm (chạy ngầm): ' + keyword, 'info');
+      addLog('Đợi 5 giây để trang tải trong nền...', 'info');
       
-      // Wait for page to load
-      await new Promise(resolve => setTimeout(resolve, 4000));
+      // Wait longer for background tab to load
+      await new Promise(resolve => setTimeout(resolve, 5000));
       
       // Inject content script manually
       await chrome.scripting.executeScript({
@@ -252,6 +262,7 @@ document.addEventListener('DOMContentLoaded', function() {
       isScanning = false;
       btnStartScan.disabled = false;
       btnStopScan.disabled = true;
+      updateStats();
       addLog('Hoàn thành! Đã join ' + joinedCount + ' groups', 'success');
       return;
     }
