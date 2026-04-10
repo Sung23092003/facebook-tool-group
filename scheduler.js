@@ -464,8 +464,9 @@ document.addEventListener('DOMContentLoaded', () => {
   async function postToGroup(schedule) {
     addLog(`Đang chuẩn bị đăng bài lên group ${schedule.groups[0]}...`, 'info');
 
+    let tab = null;
     try {
-      const tab = await chrome.tabs.create({
+      tab = await chrome.tabs.create({
         url: `https://www.facebook.com/groups/${schedule.groups[0]}`,
         active: true
       });
@@ -494,7 +495,9 @@ document.addEventListener('DOMContentLoaded', () => {
       schedule.status = 'failed';
       addLog(`Lỗi khi đăng bài lên group ${schedule.groups[0]}: ${err.message}`, 'error');
       renderTimeline();
-      if (tab) chrome.tabs.remove(tab.id);
+      if (tab && tab.id) {
+        chrome.tabs.remove(tab.id);
+      }
     }
   }
 

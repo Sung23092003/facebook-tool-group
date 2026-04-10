@@ -207,6 +207,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (request.action === 'postContentToGroup') {
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    const waitFor = async (getter, timeout = 8000, interval = 250) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        const result = getter();
+        if (result) return result;
+        await sleep(interval);
+      }
+      return null;
+    };
+
+    const getActiveComposerDialog = () => {
+      const dialogs = Array.from(document.querySelectorAll('div[role="dialog"]')).filter(d => d.offsetParent !== null);
+      if (dialogs.length === 0) return null;
+
+      for (let i = dialogs.length - 1; i >= 0; i--) {
+        const dialog = dialogs[i];
+        const text = (dialog.textContent || '').toLowerCase();
+        if (text.includes('đăng') || text.includes('post')) {
+          return dialog;
+        }
+      }
+
+      return dialogs[dialogs.length - 1];
+    };
+
     const post = async () => {
       try {
         const postAreas = document.querySelectorAll('div[role="button"]');
@@ -240,7 +266,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             
             const base64ToFile = (base64, filename) => {
               const arr = base64.split(',');
-              const mime = arr[0].match(/:(.*?);/)[1];
+              const mimeMatch = arr[0].match(/data:(.*?);base64/);
+              const mime = mimeMatch ? mimeMatch[1] : 'image/png';
               const bstr = atob(arr[1]);
               let n = bstr.length;
               const u8arr = new Uint8Array(n);
@@ -250,7 +277,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               return new File([u8arr], filename, { type: mime });
             };
 
-            let imageBtn = document.querySelector('div[aria-label="Ảnh/video"], div[aria-label="Photo/Video"], [aria-label*="nh/Video"]');
+            const composerDialog = getActiveComposerDialog();
+
+            let imageBtn = composerDialog
+              ? composerDialog.querySelector('div[aria-label="Ảnh/video"], div[aria-label="Photo/Video"], [aria-label*="nh/video"], [aria-label*="nh/Video"], [aria-label*="photo/video"], [aria-label*="Photo/Video"]')
+              : null;
+
+            if (!imageBtn) {
+              imageBtn = document.querySelector('div[aria-label="Ảnh/video"], div[aria-label="Photo/Video"], [aria-label*="nh/video"], [aria-label*="nh/Video"], [aria-label*="photo/video"], [aria-label*="Photo/Video"]');
+            }
+
             if (!imageBtn) {
               const iconImg = document.querySelector('img[src*="8_VnccIZfRa.webp"]');
               if (iconImg) imageBtn = iconImg.closest('div[role="button"]');
@@ -258,12 +294,25 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             if (imageBtn) {
               imageBtn.click();
-              await sleep(4000); 
+              await sleep(1200);
             }
 
-            const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
-            const imageInput = fileInputs.find(i => i.accept && i.accept.includes('image')) || fileInputs[0];
-            const dropZone = document.querySelector('div[role="dialog"] [class*="x1s85apg"], div[role="dialog"] [aria-label*="nh/Video"]');
+            const imageInput = await waitFor(() => {
+              const activeDialog = getActiveComposerDialog();
+              const scope = activeDialog || document;
+              const fileInputs = Array.from(scope.querySelectorAll('input[type="file"]'));
+
+              return fileInputs.find(i => {
+                const accept = (i.getAttribute('accept') || '').toLowerCase();
+                return accept.includes('image') || accept.includes('photo') || accept.includes('video');
+              }) || fileInputs[0] || null;
+            }, 8000, 250);
+
+            const dropZone = (() => {
+              const activeDialog = getActiveComposerDialog();
+              if (!activeDialog) return null;
+              return activeDialog.querySelector('[class*="x1s85apg"], [aria-label*="nh/video"], [aria-label*="nh/Video"], [aria-label*="photo/video"], [aria-label*="Photo/Video"], div[role="textbox"]');
+            })();
 
             if (imageInput) {
               try {
@@ -273,11 +322,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                   dataTransfer.items.add(file);
                 }
 
-                imageInput.files = dataTransfer.files;
+                const nativeInputFilesSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'files')?.set;
+                if (nativeInputFilesSetter) {
+                  nativeInputFilesSetter.call(imageInput, dataTransfer.files);
+                } else {
+                  imageInput.files = dataTransfer.files;
+                }
+
                 imageInput.dispatchEvent(new Event('change', { bubbles: true }));
                 imageInput.dispatchEvent(new Event('input', { bubbles: true }));
                 
                 if (dropZone) {
+                  dropZone.dispatchEvent(new DragEvent('dragenter', {
+                    bubbles: true,
+                    cancelable: true,
+                    dataTransfer: dataTransfer
+                  }));
+                  dropZone.dispatchEvent(new DragEvent('dragover', {
+                    bubbles: true,
+                    cancelable: true,
+                    dataTransfer: dataTransfer
+                  }));
+
                   const dropEvent = new DragEvent('drop', {
                     bubbles: true,
                     cancelable: true,
@@ -288,10 +354,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 }
 
                 console.log('Images attached via input and drop simulation');
-                await sleep(8000); 
+                await sleep(6000);
               } catch (fileErr) {
                 console.error('Error attaching images:', fileErr);
               }
+            } else {
+              console.warn('Could not find file input for image upload in active composer');
             }
           }
 
