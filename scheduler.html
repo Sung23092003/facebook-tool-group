@@ -25,7 +25,7 @@
           </p>
 
           <div class="upload-area" id="scanUploadArea">
-            <input type="file" id="keywordFileInput" accept=".txt" hidden />
+            <input type="file" id="keywordFileInput" accept=".txt" style="display: none" />
             <div class="upload-content">
               <span class="icon">🔍</span>
               <p>Click hoặc kéo thả file .txt vào đây</p>
@@ -85,7 +85,7 @@
           </p>
 
           <div class="upload-area" id="uploadArea">
-            <input type="file" id="fileInput" accept=".txt" hidden />
+            <input type="file" id="fileInput" accept=".txt" style="display: none" />
             <div class="upload-content">
               <span class="icon">📁</span>
               <p>Click để chọn file hoặc kéo thả vào đây</p>
@@ -106,6 +106,19 @@
           >
             <h3>Xem trước nội dung:</h3>
             <textarea id="previewContent" readonly></textarea>
+          </div>
+
+          <div style="margin-top: 15px;">
+            <h3>Đính kèm ảnh (Tùy chọn):</h3>
+            <div class="upload-area" id="imageUploadArea">
+              <input type="file" id="imageInput" accept="image/*" multiple style="display: none" />
+              <div class="upload-content">
+                <span class="icon">🖼️</span>
+                <p>Chọn ảnh để đăng kèm bài viết</p>
+                <small>Có thể chọn nhiều ảnh</small>
+              </div>
+            </div>
+            <div id="imagePreviewList" class="image-preview-list" style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;"></div>
           </div>
         </section>
 

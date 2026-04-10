@@ -193,17 +193,7 @@ document.addEventListener('DOMContentLoaded', function() {
       addLog('Đợi 5 giây để trang tải...', 'info');
       
       // Wait for page to load
-      await new Promise(resolve => setTimeout(resolve, 5000));
-      
-      // Inject content script manually
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['content.js']
-      });
-      addLog('Đã inject script', 'info');
-      
-      // Wait a bit more for script to initialize
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise(resolve => setTimeout(resolve, 7000));
       
       // Try to auto-join and scroll from search results
       try {

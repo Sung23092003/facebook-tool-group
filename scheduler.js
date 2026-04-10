@@ -40,36 +40,102 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const btnClearGroups = document.getElementById('btnClearGroups');
 
+  const imageUploadArea = document.getElementById('imageUploadArea');
+  const imageInput = document.getElementById('imageInput');
+  const imagePreviewList = document.getElementById('imagePreviewList');
+  
   let posts = [];
-  let keywords = [];
-  let selectedGroups = new Set();
   let schedules = [];
+  let keywords = [];
+  let selectedImages = []; // Stores base64 data strings
+  
+  const selectedGroups = new Set();
   let isScheduled = false;
   let postedCount = 0;
 
   postDate.valueAsDate = new Date();
 
-  uploadArea.addEventListener('click', () => fileInput.click());
+  // File Upload Listeners
+  if (uploadArea && fileInput) {
+    uploadArea.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+  }
+
+  if (scanUploadArea && keywordFileInput) {
+    scanUploadArea.addEventListener('click', (e) => {
+      e.stopPropagation();
+      keywordFileInput.click();
+    });
+  }
+
+  if (imageUploadArea && imageInput) {
+    imageUploadArea.addEventListener('click', () => imageInput.click());
+    
+    imageInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleImageFiles(e.target.files);
+      }
+    });
+  }
+
+  function handleImageFiles(files) {
+    Array.from(files).forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const base64 = e.target.result;
+        selectedImages.push(base64);
+        renderImagePreviews();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderImagePreviews() {
+    imagePreviewList.innerHTML = '';
+    selectedImages.forEach((src, index) => {
+      const item = document.createElement('div');
+      item.className = 'image-preview-item';
+      item.innerHTML = `
+        <img src="${src}" />
+        <button class="remove-img" data-index="${index}">✕</button>
+      `;
+      imagePreviewList.appendChild(item);
+    });
+
+    document.querySelectorAll('.remove-img').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const index = parseInt(e.target.getAttribute('data-index'));
+        selectedImages.splice(index, 1);
+        renderImagePreviews();
+      });
+    });
+  }
   
-  uploadArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    uploadArea.classList.add('dragover');
-  });
-  
-  uploadArea.addEventListener('dragleave', () => {
-    uploadArea.classList.remove('dragover');
-  });
-  
-  uploadArea.addEventListener('drop', (e) => {
-    e.preventDefault();
-    uploadArea.classList.remove('dragover');
-    const files = e.dataTransfer.files;
-    if (files.length > 0 && files[0].name.endsWith('.txt')) {
-      handleFile(files[0]);
-    } else {
-      addLog('Vui lòng chọn file .txt', 'error');
-    }
-  });
+  if (uploadArea) {
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('dragover');
+    });
+    
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.classList.remove('dragover');
+    });
+    
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0 && files[0].name.endsWith('.txt')) {
+        handleFile(files[0]);
+      } else {
+        addLog('Vui lòng chọn file .txt', 'error');
+      }
+    });
+  }
 
   fileInput.addEventListener('change', (e) => {
     if (e.target.files.length > 0) {
@@ -81,9 +147,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const content = e.target.result;
-      posts = content.split('\n\n')
-        .map(post => post.trim())
-        .filter(post => post.length > 0);
+      
+      // Regex to find content inside quotes following "Nội dung" (case and accent insensitive)
+      // Matches: Nội dung: "..." or Noi dung 1: "..." etc.
+      const regex = /(?:Nội dung|Noi dung|NOI DUNG|NỘI DUNG)\s*\d*\s*:\s*"([\s\S]*?)"/gi;
+      let match;
+      posts = [];
+      
+      while ((match = regex.exec(content)) !== null) {
+        if (match[1]) posts.push(match[1].trim());
+      }
+
+      // If no matches found with the specific label, fallback to old newline behavior
+      if (posts.length === 0) {
+        posts = content.split('\n\n')
+          .map(post => post.trim())
+          .filter(post => post.length > 0);
+      }
       
       filename.textContent = file.name;
       lineCount.textContent = `${posts.length} bài viết`;
@@ -117,8 +197,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Default layout for single interval-only mode
   scheduleMode.dispatchEvent(new Event('change'));
 
-  scanUploadArea.addEventListener('click', () => keywordFileInput.click());
-  
   scanUploadArea.addEventListener('dragover', (e) => {
     e.preventDefault();
     scanUploadArea.classList.add('dragover');
@@ -220,12 +298,6 @@ document.addEventListener('DOMContentLoaded', () => {
       // Wait for page to load initial items
       await new Promise(r => setTimeout(r, 6000));
       
-      // Inject content script if not auto-injected
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['content.js']
-      });
-
       const response = await chrome.tabs.sendMessage(tab.id, { action });
       // We keep the tab open for a moment so user can see it, then close
       setTimeout(() => chrome.tabs.remove(tab.id), 1000);
@@ -334,50 +406,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const mode = scheduleMode.value;
     schedules = [];
 
-    if (mode === 'once') {
+    if (mode === 'once' || mode === 'interval') {
       const date = postDate.value;
       const time = postTime.value;
-      const dateTime = new Date(`${date}T${time}`);
+      const startDateTime = new Date(`${date}T${time}`);
+      let currentStartTime = startDateTime.getTime();
+      const interval = mode === 'interval' ? parseInt(intervalMinutes.value) * 60 * 1000 : 0;
 
-      posts.forEach((post, index) => {
-        schedules.push({
-          post: post,
-          groups: Array.from(selectedGroups),
-          scheduledTime: dateTime.getTime(),
-          status: 'pending',
-          postIndex: index
-        });
-      });
-    } else if (mode === 'daily') {
-      const [hours, minutes] = postTime.value.split(':');
-      const now = new Date();
-
-      for (let day = 0; day < 7; day++) {
-        const scheduleDate = new Date(now);
-        scheduleDate.setDate(scheduleDate.getDate() + day);
-        scheduleDate.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-
-        posts.forEach((post, index) => {
-          schedules.push({
-            post: post,
-            groups: Array.from(selectedGroups),
-            scheduledTime: scheduleDate.getTime(),
-            status: 'pending',
-            postIndex: index,
-            day: day
-          });
-        });
-      }
-    } else if (mode === 'interval') {
-      const interval = parseInt(intervalMinutes.value) * 60 * 1000;
-      let startTime = Date.now() + 60000;
-
+      // For each post in the file, schedule it for ALL selected groups
+      const groupArray = Array.from(selectedGroups);
       posts.forEach((post, postIdx) => {
-        selectedGroups.forEach(groupId => {
+        groupArray.forEach((groupId, groupIdx) => {
+          // Calculate time so it distributes with intervals
+          const totalIndex = postIdx * groupArray.length + groupIdx;
           schedules.push({
             post: post,
             groups: [groupId],
-            scheduledTime: startTime + (postIdx * interval),
+            images: [...selectedImages],
+            scheduledTime: currentStartTime + (totalIndex * interval),
             status: 'pending',
             postIndex: postIdx
           });
@@ -392,26 +438,39 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function startPosting() {
-    const checkAndPost = () => {
+    const checkAndPost = async () => {
       if (!isScheduled) return;
 
       const now = Date.now();
-      const pendingSchedules = schedules.filter(s => s.status === 'pending' && s.scheduledTime <= now);
+      
+      // Check if any post is currently being processed
+      const isCurrentlyProcessing = schedules.some(s => s.status === 'processing');
+      
+      if (!isCurrentlyProcessing) {
+        // Pick the oldest pending item that is due
+        const nextTask = schedules
+          .filter(s => s.status === 'pending' && s.scheduledTime <= now)
+          .sort((a, b) => a.scheduledTime - b.scheduledTime)[0];
 
-      if (pendingSchedules.length > 0) {
-        pendingSchedules.forEach(schedule => {
-          postToGroup(schedule);
-        });
+        if (nextTask) {
+          nextTask.status = 'processing';
+          updateStats();
+          renderTimeline();
+          await postToGroup(nextTask);
+        }
       }
 
       updateStats();
 
-      if (schedules.some(s => s.status === 'pending')) {
-        setTimeout(checkAndPost, 10000);
+      // Continue checking
+      if (schedules.some(s => s.status === 'pending' || s.status === 'processing')) {
+        setTimeout(checkAndPost, 3000); 
       } else {
-        addLog('Hoàn thành tất cả bài đăng!', 'success');
-        btnStartSchedule.disabled = false;
-        btnCancelSchedule.disabled = true;
+        if (isScheduled) {
+          addLog('Đã hoàn thành tất cả bài đăng!', 'success');
+          btnStartSchedule.disabled = false;
+          btnCancelSchedule.disabled = true;
+        }
       }
     };
 
@@ -419,21 +478,44 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function postToGroup(schedule) {
-    addLog(`Đăng bài đến group ${schedule.groups[0]}...`, 'info');
+    addLog(`Đang chuẩn bị đăng bài lên group ${schedule.groups[0]}...`, 'info');
 
     try {
-      await chrome.tabs.create({
+      // 1. Open and focus the tab
+      const tab = await chrome.tabs.create({
         url: `https://www.facebook.com/groups/${schedule.groups[0]}`,
-        active: false
+        active: true
       });
 
-      schedule.status = 'posted';
-      postedCount++;
-      addLog(`Đã đăng bài thành công lên group ${schedule.groups[0]}`, 'success');
+      // 2. Wait for page to load
+      addLog('Đang nạp trang group...', 'info');
+      await new Promise(r => setTimeout(r, 7000));
+
+      // 4. Send message to post content (content.js is auto-injected by manifest)
+      addLog('Bắt đầu tự động nhập nội dung và đăng bài...', 'info');
+      const response = await chrome.tabs.sendMessage(tab.id, { 
+        action: 'postContentToGroup',
+        content: schedule.post,
+        images: schedule.images
+      });
+
+      if (response && response.success) {
+        schedule.status = 'posted';
+        postedCount++;
+        addLog(`Đã đăng bài thành công lên group ${schedule.groups[0]}`, 'success');
+        // Close tab after success
+        setTimeout(() => chrome.tabs.remove(tab.id), 2000);
+      } else {
+        throw new Error(response ? response.error : 'Không nhận được phản hồi từ content script');
+      }
+      
       renderTimeline();
     } catch (err) {
       schedule.status = 'failed';
-      addLog(`Lỗi đăng bài: ${err.message}`, 'error');
+      addLog(`Lỗi khi đăng bài lên group ${schedule.groups[0]}: ${err.message}`, 'error');
+      renderTimeline();
+      // Also close tab on failure to clean up
+      if (tab) chrome.tabs.remove(tab.id);
     }
   }
 
@@ -441,6 +523,7 @@ document.addEventListener('DOMContentLoaded', () => {
     isScheduled = false;
     schedules.forEach(s => {
       if (s.status === 'pending') s.status = 'cancelled';
+      if (s.status === 'processing') s.status = 'cancelled'; // Also cancel processing ones if possible
     });
     btnStartSchedule.disabled = false;
     btnCancelSchedule.disabled = true;
@@ -451,6 +534,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function clearSchedule() {
     posts = [];
     schedules = [];
+    selectedImages = [];
+    renderImagePreviews();
     selectedGroups.clear();
     postedCount = 0;
     fileInput.value = '';
@@ -468,11 +553,17 @@ document.addEventListener('DOMContentLoaded', () => {
     timelineList.innerHTML = sorted.map(s => {
       const time = new Date(s.scheduledTime).toLocaleString('vi-VN');
       const content = s.post.substring(0, 50) + (s.post.length > 50 ? '...' : '');
+      let statusText = s.status;
+      if (s.status === 'pending') statusText = 'Chờ đăng';
+      if (s.status === 'processing') statusText = 'Đang xử lý';
+      if (s.status === 'posted') statusText = 'Đã đăng';
+      if (s.status === 'failed') statusText = 'Lỗi';
+
       return `
         <div class="timeline-item">
           <span class="time">${time}</span>
           <span class="content">${content}</span>
-          <span class="status ${s.status}">${s.status}</span>
+          <span class="status ${s.status}">${statusText}</span>
         </div>
       `;
     }).join('');
