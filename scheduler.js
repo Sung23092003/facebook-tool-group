@@ -110,9 +110,12 @@ document.addEventListener('DOMContentLoaded', () => {
   scheduleMode.addEventListener('change', () => {
     const mode = scheduleMode.value;
     singleTimeGroup.style.display = mode === 'once' ? 'block' : 'none';
-    timeGroup.style.display = mode === 'interval' ? 'none' : 'block';
+    timeGroup.style.display = mode === 'interval' ? 'block' : 'block';
     intervalGroup.style.display = mode === 'interval' ? 'block' : 'none';
   });
+
+  // Default layout for single interval-only mode
+  scheduleMode.dispatchEvent(new Event('change'));
 
   scanUploadArea.addEventListener('click', () => keywordFileInput.click());
   
