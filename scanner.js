@@ -90,14 +90,12 @@ document.addEventListener('DOMContentLoaded', function() {
         var line = rawLines[i].trim();
         if (line.length === 0) continue;
         
-        // Check if it's a direct group link
         if (line.indexOf('facebook.com/groups/') > -1) {
           var match = line.match(/facebook\.com\/groups\/([a-zA-Z0-9._-]+)/);
           if (match && match[1]) {
             directLinks.push({ id: match[1], url: 'https://www.facebook.com/groups/' + match[1] });
           }
         } else {
-          // It's a keyword
           keywords.push(line);
         }
       }
@@ -158,11 +156,9 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStats();
     
     if (isSearchMode) {
-      // Search mode - search each keyword and join groups
       addLog('Chế độ tìm kiếm: sẽ tìm kiếm từng từ khóa trên Facebook', 'info');
       await processNextKeyword();
     } else {
-      // Direct link mode
       addLog('Bắt đầu xử lý các group từ file', 'info');
       if (autoJoin.checked) processNextGroup();
     }
@@ -185,17 +181,13 @@ document.addEventListener('DOMContentLoaded', function() {
     var searchUrl = 'https://www.facebook.com/groups/search/groups_home/?q=' + encodeURIComponent(keyword);
     
     try {
-      // Create tab and inject script manually
-      // Focus the new search tab as requested
       var tab = await chrome.tabs.create({ url: searchUrl, active: true });
       currentTabId = tab.id;
       addLog('Đã mở trang tìm kiếm: ' + keyword, 'info');
       addLog('Đợi 5 giây để trang tải...', 'info');
       
-      // Wait for page to load
       await new Promise(resolve => setTimeout(resolve, 7000));
       
-      // Try to auto-join and scroll from search results
       try {
         addLog('Đang tìm và tự động click Tham gia, kết hợp cuộn trang...', 'info');
         var result = await chrome.tabs.sendMessage(tab.id, { action: 'autoJoinOnSearch' });
@@ -210,7 +202,6 @@ document.addEventListener('DOMContentLoaded', function() {
         addLog('Lỗi quét: ' + scrapeErr.message, 'warning');
       }
       
-      // Close search tab
       chrome.tabs.remove(tab.id);
       
     } catch (err) {

@@ -1,5 +1,4 @@
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  // Only the top frame should handle these messages to avoid duplicate actions
   if (window !== window.top) return;
   
   console.log('Content script: received', request.action);
@@ -16,7 +15,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     const checkAndCloseModals = () => {
-      // Find the dialog by checking header text or aria-label
       const questionsText = ['Câu hỏi dành cho người tham gia', 'Membership Questions', 'Câu hỏi tham gia nhóm'];
       
       const dialogs = document.querySelectorAll('div[role="dialog"]');
@@ -36,15 +34,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
       });
       
-      // Also check headers directly as fallback
       const headers = document.querySelectorAll('h2');
       headers.forEach(h2 => {
         const text = h2.textContent;
         if (questionsText.some(t => text.includes(t))) {
           const dialog = h2.closest('div[role="dialog"]');
           if (dialog) {
-             // Already handled by dialog check if it has role="dialog"
-             // But if it doesn't, we can try to find a close button nearby
              const closeBtn = dialog.querySelector('div[aria-label="Đóng"], div[aria-label="Close"]');
              if (closeBtn) closeBtn.click();
           }
@@ -53,9 +48,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     };
 
     const processPage = async () => {
-      // Check if scanner was stopped
-      // Note: We'd need a way to check if scanning is still active, but content.js 
-      // is independent once started. We'll rely on the tab still being open.
       
       console.log(`Step ${scrollAttempts + 1}: Processing current view...`);
       checkAndCloseModals();
@@ -76,7 +68,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               foundInThisStep++;
               console.log('Clicked group join button number ' + joined);
               
-              await sleep(1000); // Wait for modal
+              await sleep(1000); 
               checkAndCloseModals();
             } catch(e) {
               console.log('Click error:', e);
@@ -85,19 +77,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
       }
 
-      // Robust Scroll
       const lastHeight = document.body.scrollHeight;
       console.log('Scrolling down to load more content...');
       
       window.scrollTo(0, lastHeight);
       document.documentElement.scrollTop = lastHeight;
-      // Scroll a bit more to trigger some lazy loaders
       window.scrollBy(0, 500);
       
-      // Dispatch scroll events to fool lazy loaders
       window.dispatchEvent(new Event('scroll'));
       
-      // Wait longer in case of background throttling or slow loading
       const waitTime = document.hidden ? 4000 : 2500;
       await sleep(waitTime);
 
@@ -115,7 +103,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
       scrollAttempts++;
 
-      // Safety and Completion check
       if (noChangeCount < maxScrollsWithoutChange && scrollAttempts < 100) {
         await processPage();
       } else {
@@ -222,12 +209,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     const post = async () => {
       try {
-        // 1. Find and click Create Post area
         const postAreas = document.querySelectorAll('div[role="button"]');
         let postArea = null;
         for (const area of postAreas) {
           const areaText = area.textContent.toLowerCase();
-          // Vietnamese & English variants
           if (areaText.includes('bạn viết gì đi') || 
               areaText.includes('bạn đang nghĩ gì') || 
               areaText.includes('tạo bài viết') || 
@@ -238,7 +223,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           }
         }
 
-        // Fallback via aria-labels
         if (!postArea) {
           postArea = document.querySelector('[aria-label*="nh gì"], [aria-label*="nh bài viết"], [aria-label*="Write something"], [aria-label*="Create a public post"]');
         }
@@ -251,7 +235,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         await sleep(4000);
         
-          // 2. Handle Images if any
           if (request.images && request.images.length > 0) {
             console.log('Uploading images:', request.images.length);
             
@@ -267,7 +250,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               return new File([u8arr], filename, { type: mime });
             };
 
-            // Click "Photo/Video" button
             let imageBtn = document.querySelector('div[aria-label="Ảnh/video"], div[aria-label="Photo/Video"], [aria-label*="nh/Video"]');
             if (!imageBtn) {
               const iconImg = document.querySelector('img[src*="8_VnccIZfRa.webp"]');
@@ -279,7 +261,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               await sleep(4000); 
             }
 
-            // Find file input and drop zone
             const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
             const imageInput = fileInputs.find(i => i.accept && i.accept.includes('image')) || fileInputs[0];
             const dropZone = document.querySelector('div[role="dialog"] [class*="x1s85apg"], div[role="dialog"] [aria-label*="nh/Video"]');
@@ -292,12 +273,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                   dataTransfer.items.add(file);
                 }
 
-                // Method 1: Set .files and trigger events
                 imageInput.files = dataTransfer.files;
                 imageInput.dispatchEvent(new Event('change', { bubbles: true }));
                 imageInput.dispatchEvent(new Event('input', { bubbles: true }));
                 
-                // Method 2: Simulate Drop event on the zone if found
                 if (dropZone) {
                   const dropEvent = new DragEvent('drop', {
                     bubbles: true,
@@ -309,14 +288,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 }
 
                 console.log('Images attached via input and drop simulation');
-                await sleep(8000); // Wait long enough for processing
+                await sleep(8000); 
               } catch (fileErr) {
                 console.error('Error attaching images:', fileErr);
               }
             }
           }
 
-        // 3. Find editor and enter text
         let editor = null;
         const textboxes = document.querySelectorAll('div[role="textbox"], div[contenteditable="true"]');
         
@@ -368,7 +346,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         editor.dispatchEvent(new Event('input', { bubbles: true }));
         await sleep(2000);
 
-        // 4. Find and click Post button
         let finalPostBtn = null;
         const activeDialog = editor.closest('div[role="dialog"]');
         if (activeDialog) {
@@ -398,7 +375,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         if (!finalPostBtn) throw new Error('Could not find post button');
         
-        // Re-check button state (sometimes it takes a while to enable after image upload)
         await sleep(2000);
         finalPostBtn.click();
         

@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let posts = [];
   let schedules = [];
   let keywords = [];
-  let selectedImages = []; // Stores base64 data strings
+  let selectedImages = []; 
   
   const selectedGroups = new Set();
   let isScheduled = false;
@@ -55,7 +55,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   postDate.valueAsDate = new Date();
 
-  // File Upload Listeners
   if (uploadArea && fileInput) {
     uploadArea.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -148,8 +147,6 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.onload = (e) => {
       const content = e.target.result;
       
-      // Regex to find content inside quotes following "Nội dung" (case and accent insensitive)
-      // Matches: Nội dung: "..." or Noi dung 1: "..." etc.
       const regex = /(?:Nội dung|Noi dung|NOI DUNG|NỘI DUNG)\s*\d*\s*:\s*"([\s\S]*?)"/gi;
       let match;
       posts = [];
@@ -158,7 +155,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (match[1]) posts.push(match[1].trim());
       }
 
-      // If no matches found with the specific label, fallback to old newline behavior
       if (posts.length === 0) {
         posts = content.split('\n\n')
           .map(post => post.trim())
@@ -194,7 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
     intervalGroup.style.display = mode === 'interval' ? 'block' : 'none';
   });
 
-  // Default layout for single interval-only mode
   scheduleMode.dispatchEvent(new Event('change'));
 
   scanUploadArea.addEventListener('dragover', (e) => {
@@ -262,12 +257,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const seenIds = new Set();
 
     if (keywords.length === 0) {
-      // Default mode: Joined groups
       const url = 'https://www.facebook.com/groups/joins/?nav_source=tab&ordering=viewer_added';
       const results = await scanUrl(url, 'scrapePersonalGroups');
       allScannedGroups = results;
     } else {
-      // Keyword mode
       for (const keyword of keywords) {
         addLog(`Đang quét cho từ khóa: ${keyword}...`, 'info');
         const searchUrl = `https://www.facebook.com/groups/search/groups?q=${encodeURIComponent(keyword)}&filters=eyJteV9ncm91cHM6MCI6IntcIm5hbWVcIjpcIm15X2dyb3Vwc1wiLFwiYXJnc1wiOlwiXCJ9In0%3D`;
@@ -282,24 +275,20 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Save to local storage
     chrome.storage.local.set({ groups: allScannedGroups }, () => {
       addLog(`Đã quét xong. Tìm thấy ${allScannedGroups.length} groups. Dữ liệu được lưu trong Storage của Chrome.`, 'success');
-      loadGroups(true); // Load and select all
+      loadGroups(true); 
       btnScanGroup.disabled = false;
     });
   }
 
   async function scanUrl(url, action) {
     try {
-      // Focus the new tab as requested
       const tab = await chrome.tabs.create({ url, active: true });
       
-      // Wait for page to load initial items
       await new Promise(r => setTimeout(r, 6000));
       
       const response = await chrome.tabs.sendMessage(tab.id, { action });
-      // We keep the tab open for a moment so user can see it, then close
       setTimeout(() => chrome.tabs.remove(tab.id), 1000);
       return response.groups || [];
     } catch (err) {
@@ -413,11 +402,9 @@ document.addEventListener('DOMContentLoaded', () => {
       let currentStartTime = startDateTime.getTime();
       const interval = mode === 'interval' ? parseInt(intervalMinutes.value) * 60 * 1000 : 0;
 
-      // For each post in the file, schedule it for ALL selected groups
       const groupArray = Array.from(selectedGroups);
       posts.forEach((post, postIdx) => {
         groupArray.forEach((groupId, groupIdx) => {
-          // Calculate time so it distributes with intervals
           const totalIndex = postIdx * groupArray.length + groupIdx;
           schedules.push({
             post: post,
@@ -443,11 +430,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const now = Date.now();
       
-      // Check if any post is currently being processed
       const isCurrentlyProcessing = schedules.some(s => s.status === 'processing');
       
       if (!isCurrentlyProcessing) {
-        // Pick the oldest pending item that is due
         const nextTask = schedules
           .filter(s => s.status === 'pending' && s.scheduledTime <= now)
           .sort((a, b) => a.scheduledTime - b.scheduledTime)[0];
@@ -462,7 +447,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       updateStats();
 
-      // Continue checking
       if (schedules.some(s => s.status === 'pending' || s.status === 'processing')) {
         setTimeout(checkAndPost, 3000); 
       } else {
@@ -481,17 +465,14 @@ document.addEventListener('DOMContentLoaded', () => {
     addLog(`Đang chuẩn bị đăng bài lên group ${schedule.groups[0]}...`, 'info');
 
     try {
-      // 1. Open and focus the tab
       const tab = await chrome.tabs.create({
         url: `https://www.facebook.com/groups/${schedule.groups[0]}`,
         active: true
       });
 
-      // 2. Wait for page to load
       addLog('Đang nạp trang group...', 'info');
       await new Promise(r => setTimeout(r, 7000));
 
-      // 4. Send message to post content (content.js is auto-injected by manifest)
       addLog('Bắt đầu tự động nhập nội dung và đăng bài...', 'info');
       const response = await chrome.tabs.sendMessage(tab.id, { 
         action: 'postContentToGroup',
@@ -503,7 +484,6 @@ document.addEventListener('DOMContentLoaded', () => {
         schedule.status = 'posted';
         postedCount++;
         addLog(`Đã đăng bài thành công lên group ${schedule.groups[0]}`, 'success');
-        // Close tab after success
         setTimeout(() => chrome.tabs.remove(tab.id), 2000);
       } else {
         throw new Error(response ? response.error : 'Không nhận được phản hồi từ content script');
@@ -514,7 +494,6 @@ document.addEventListener('DOMContentLoaded', () => {
       schedule.status = 'failed';
       addLog(`Lỗi khi đăng bài lên group ${schedule.groups[0]}: ${err.message}`, 'error');
       renderTimeline();
-      // Also close tab on failure to clean up
       if (tab) chrome.tabs.remove(tab.id);
     }
   }
@@ -523,7 +502,7 @@ document.addEventListener('DOMContentLoaded', () => {
     isScheduled = false;
     schedules.forEach(s => {
       if (s.status === 'pending') s.status = 'cancelled';
-      if (s.status === 'processing') s.status = 'cancelled'; // Also cancel processing ones if possible
+      if (s.status === 'processing') s.status = 'cancelled'; 
     });
     btnStartSchedule.disabled = false;
     btnCancelSchedule.disabled = true;
