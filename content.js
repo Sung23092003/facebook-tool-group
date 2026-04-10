@@ -1,29 +1,63 @@
-// Inject script manually when tab is created
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'complete' && tab.url && tab.url.includes('facebook.com/groups')) {
-    // Inject content script
-    chrome.scripting.executeScript({
-      target: { tabId: tabId },
-      files: ['content.js']
-    }).catch(() => {});
-  }
-});
-
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('Content script: received', request.action);
   
+  if (request.action === 'autoJoinOnSearch') {
+    let joined = 0;
+    let attempts = 0;
+    const maxAttempts = 5; // Scroll down 5 times
+    const itemClasses = 'x1n2onr6 x1ja2u2z x1jx94hy xw5cjc7 x1dmpuos x1vsv7so xau1kf4 x9f619 xh8yej3 x6ikm8r x10wlt62 xquyuld'.split(' ').join('.');
+    
+    console.log("Starting auto join and scroll...");
+    
+    const clickAndScroll = () => {
+      // Find all item containers
+      const items = document.querySelectorAll(`div.${itemClasses}`);
+      console.log('Found group items:', items.length);
+      
+      items.forEach(item => {
+        // Find join buttons inside each item
+        const btns = item.querySelectorAll('div[role="none"], div[role="button"]');
+        
+        btns.forEach(btn => {
+          if (!btn.dataset.clicked) {
+            const textMatches = btn.textContent.includes('Tham gia') || btn.textContent.includes('Join');
+            if (textMatches) {
+              try {
+                btn.click();
+                btn.dataset.clicked = 'true';
+                joined++;
+                console.log('Clicked group join button');
+              } catch(e) {
+                console.log('Click error:', e);
+              }
+            }
+          }
+        });
+      });
+      
+      // Scroll down
+      window.scrollTo(0, document.body.scrollHeight);
+      attempts++;
+      
+      if (attempts < maxAttempts) {
+        // Wait for new items to load, then do it again
+        setTimeout(clickAndScroll, 2000); 
+      } else {
+        // Done with scrolling
+        sendResponse({ success: true, joinedCount: joined });
+      }
+    };
+    
+    clickAndScroll();
+    return true; // Keep message channel open for async response
+  }
+
   if (request.action === 'scrapeGroups') {
     const groups = [];
     const seenIds = new Set();
     
-    // Find all group cards - using the class provided by user
-    // The main container is: x9f619 x193iq5w x1miatn0 xsfy40s x1gan7if x1mfogq2
     const groupCards = document.querySelectorAll('div.x9f619.x193iq5w');
-    
-    console.log('Found group cards:', groupCards.length);
-    
     groupCards.forEach(card => {
-      // Find group link
       const groupLink = card.querySelector('a[href*="/groups/"]:not([href*="?__tn__"])');
       if (!groupLink) return;
       
@@ -34,50 +68,36 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (seenIds.has(groupId)) return;
       seenIds.add(groupId);
       
-      // Get group name
       let name = groupLink.textContent.trim();
       if (!name) {
         const nameEl = card.querySelector('[dir="auto"]');
         if (nameEl) name = nameEl.textContent.trim();
       }
       
-      // Check for join button
       const joinBtn = card.querySelector('[role="button"]');
       const hasJoinButton = joinBtn && joinBtn.textContent.includes('Tham gia');
       
       if (name || groupId) {
-        groups.push({ 
-          id: groupId, 
-          name: name || groupId,
-          hasJoin: hasJoinButton
-        });
+        groups.push({ id: groupId, name: name || groupId, hasJoin: hasJoinButton });
       }
     });
     
-    console.log('Scraped groups:', groups.length);
     sendResponse({ groups: groups });
     return true;
   }
 
   if (request.action === 'joinGroup') {
-    // Find join buttons
     const joinButtons = document.querySelectorAll('[role="button"]');
-    console.log('Total buttons:', joinButtons.length);
-    
     let joined = false;
     joinButtons.forEach(btn => {
       const text = btn.textContent.trim();
       if (text === 'Tham gia' && !btn.closest('[aria-disabled="true"]')) {
         try {
           btn.click();
-          console.log('Clicked join button');
           joined = true;
-        } catch(e) {
-          console.log('Click error:', e.message);
-        }
+        } catch(e) {}
       }
     });
-    
     sendResponse({ success: joined });
     return true;
   }

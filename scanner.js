@@ -195,37 +195,19 @@ document.addEventListener('DOMContentLoaded', function() {
       // Wait a bit more for script to initialize
       await new Promise(resolve => setTimeout(resolve, 2000));
       
-      // Try to get groups from search results
+      // Try to auto-join and scroll from search results
       try {
-        var result = await chrome.tabs.sendMessage(tab.id, { action: 'scrapeGroups' });
+        addLog('Đang tìm và tự động click Tham gia, kết hợp cuộn trang...', 'info');
+        var result = await chrome.tabs.sendMessage(tab.id, { action: 'autoJoinOnSearch' });
         
-        if (result && result.groups && result.groups.length > 0) {
-          addLog('Tìm thấy ' + result.groups.length + ' groups', 'success');
-          
-          // Join groups by opening in new tabs
-          var delay = parseInt(delayTime.value) * 1000;
-          for (var i = 0; i < result.groups.length; i++) {
-            if (!isScanning) break;
-            
-            var group = result.groups[i];
-            addLog('Mở group: ' + (group.name || group.id), 'info');
-            
-            // Open group in new tab - user can manually join
-            await chrome.tabs.create({ url: 'https://www.facebook.com/groups/' + group.id, active: false });
-            joinedCount++;
-            
-            await new Promise(resolve => setTimeout(resolve, delay));
-          }
+        if (result && result.success) {
+          addLog('Đã click Tham gia ' + result.joinedCount + ' groups từ kết quả tìm kiếm', 'success');
+          joinedCount += result.joinedCount;
         } else {
-          addLog('Không tìm thấy groups cho: ' + keyword, 'warning');
-          addLog('Đang thử cách khác...', 'info');
-          
-          // Alternative: still open groups in new tabs
-          // This fallback can be enhanced later
+          addLog('Không tìm thấy groups để tham gia cho: ' + keyword, 'warning');
         }
       } catch (scrapeErr) {
         addLog('Lỗi quét: ' + scrapeErr.message, 'warning');
-        addLog('Fallback: mở trang search để bạn tự join thủ công', 'info');
       }
       
       // Close search tab
