@@ -43,17 +43,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const imageUploadArea = document.getElementById('imageUploadArea');
   const imageInput = document.getElementById('imageInput');
   const imagePreviewList = document.getElementById('imagePreviewList');
+  const postImageContainer = document.getElementById('postImageContainer');
+  const continuousNote = document.getElementById('continuousNote');
   
   let posts = [];
   let schedules = [];
   let keywords = [];
-  let selectedImages = []; 
+  let selectedImages = [];
+  let imagesByPost = [];
   
   const selectedGroups = new Set();
   let isScheduled = false;
   let postedCount = 0;
 
   postDate.valueAsDate = new Date();
+
+  const now = new Date();
+  postTime.value = now.toTimeString().slice(0, 5);
 
   if (uploadArea && fileInput) {
     uploadArea.addEventListener('click', (e) => {
@@ -88,8 +94,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const base64 = e.target.result;
         selectedImages.push(base64);
         renderImagePreviews();
+        renderPostImageSections();
       };
       reader.readAsDataURL(file);
+    });
+  }
+
+  function syncPostImageSelections(removedIndex) {
+    imagesByPost = imagesByPost.map(selectedIndexes => {
+      if (!Array.isArray(selectedIndexes)) return null;
+      const nextSelection = [];
+      selectedIndexes.forEach(idx => {
+        if (idx === removedIndex) return;
+        nextSelection.push(idx > removedIndex ? idx - 1 : idx);
+      });
+      return nextSelection;
     });
   }
 
@@ -109,9 +128,103 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click', (e) => {
         const index = parseInt(e.target.getAttribute('data-index'));
         selectedImages.splice(index, 1);
+        syncPostImageSelections(index);
         renderImagePreviews();
+        renderPostImageSections();
       });
     });
+  }
+
+  function getPostImageSelection(postIndex) {
+    if (!Array.isArray(imagesByPost[postIndex])) {
+      return selectedImages.map((_, i) => i);
+    }
+    return imagesByPost[postIndex];
+  }
+
+  function renderPostImageSections() {
+    if (posts.length === 0) {
+      postImageContainer.innerHTML = '';
+      document.querySelector('.per-post-image-section').style.display = 'none';
+      return;
+    }
+
+    document.querySelector('.per-post-image-section').style.display = 'block';
+    postImageContainer.innerHTML = '';
+
+    posts.forEach((post, index) => {
+      const selectedIndexes = getPostImageSelection(index);
+      const item = document.createElement('div');
+      item.className = 'post-image-item';
+      item.style = 'border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-bottom: 12px;';
+      item.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+          <strong>Bài ${index + 1}</strong>
+          <button class="btn-secondary btn-clear-post-images" data-index="${index}" type="button">Xóa chọn ảnh</button>
+        </div>
+        <textarea readonly style="width:100%; min-height:80px; resize:none; margin-bottom:8px;">${post.substring(0, 300)}${post.length > 300 ? '...' : ''}</textarea>
+        <div style="margin-bottom:8px;">
+          <small>Ảnh đã chọn: ${selectedIndexes.length} / ${selectedImages.length}</small>
+        </div>
+        <div class="post-image-select" data-index="${index}" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+      `;
+
+      postImageContainer.appendChild(item);
+    });
+
+    document.querySelectorAll('.btn-clear-post-images').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const index = parseInt(btn.getAttribute('data-index'), 10);
+        imagesByPost[index] = [];
+        renderPostImageSections();
+      });
+    });
+
+    renderPostImageSelections();
+  }
+
+  function renderPostImageSelections() {
+    document.querySelectorAll('.post-image-select').forEach(container => {
+      const postIndex = parseInt(container.getAttribute('data-index'), 10);
+      const selectedIndexes = getPostImageSelection(postIndex);
+
+      if (selectedImages.length === 0) {
+        container.innerHTML = '<div style="color:#888;">Vui lòng chọn ảnh ở phần Đính kèm ảnh trước.</div>';
+        return;
+      }
+
+      container.innerHTML = selectedImages.map((src, imageIndex) => {
+        const active = selectedIndexes.includes(imageIndex) ? 'border: 2px solid #007bff;' : 'border: 1px solid #ccc;';
+        return `
+          <div class="post-image-option" data-post-index="${postIndex}" data-index="${imageIndex}" style="position:relative; width:90px; height:90px; cursor:pointer; ${active} border-radius:8px; overflow:hidden;">
+            <img src="${src}" style="width:100%; height:100%; object-fit:cover;" />
+            <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.4); color:#fff; font-size:11px; text-align:center; padding:2px 0;">${imageIndex + 1}</div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.post-image-option').forEach(item => {
+        item.addEventListener('click', () => {
+          const postIndex = parseInt(item.getAttribute('data-post-index'), 10);
+          const imageIndex = parseInt(item.getAttribute('data-index'), 10);
+          togglePostImageSelection(postIndex, imageIndex);
+        });
+      });
+    });
+  }
+
+  function togglePostImageSelection(postIndex, imageIndex) {
+    if (!Array.isArray(imagesByPost[postIndex])) {
+      imagesByPost[postIndex] = selectedImages.map((_, i) => i);
+    }
+    const current = imagesByPost[postIndex];
+    const idx = current.indexOf(imageIndex);
+    if (idx >= 0) {
+      current.splice(idx, 1);
+    } else {
+      current.push(imageIndex);
+    }
+    renderPostImageSections();
   }
   
   if (uploadArea) {
@@ -160,6 +273,9 @@ document.addEventListener('DOMContentLoaded', () => {
           .map(post => post.trim())
           .filter(post => post.length > 0);
       }
+
+      imagesByPost = posts.map(() => null);
+      renderPostImageSections();
       
       filename.textContent = file.name;
       lineCount.textContent = `${posts.length} bài viết`;
@@ -176,9 +292,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   btnRemove.addEventListener('click', () => {
     posts = [];
+    imagesByPost = [];
     fileInput.value = '';
     fileInfo.style.display = 'none';
     previewSection.style.display = 'none';
+    renderPostImageSections();
     updateStats();
     addLog('Đã xóa file', 'info');
   });
@@ -186,8 +304,9 @@ document.addEventListener('DOMContentLoaded', () => {
   scheduleMode.addEventListener('change', () => {
     const mode = scheduleMode.value;
     singleTimeGroup.style.display = mode === 'once' ? 'block' : 'none';
-    timeGroup.style.display = mode === 'interval' ? 'block' : 'block';
+    timeGroup.style.display = mode === 'interval' || mode === 'once' ? 'block' : 'none';
     intervalGroup.style.display = mode === 'interval' ? 'block' : 'none';
+    continuousNote.style.display = mode === 'continuous' ? 'block' : 'none';
   });
 
   scheduleMode.dispatchEvent(new Event('change'));
@@ -395,28 +514,43 @@ document.addEventListener('DOMContentLoaded', () => {
     const mode = scheduleMode.value;
     schedules = [];
 
-    if (mode === 'once' || mode === 'interval') {
+    let currentStartTime = Date.now();
+    let interval = 0;
+
+    if (mode === 'once') {
       const date = postDate.value;
       const time = postTime.value;
       const startDateTime = new Date(`${date}T${time}`);
-      let currentStartTime = startDateTime.getTime();
-      const interval = mode === 'interval' ? parseInt(intervalMinutes.value) * 60 * 1000 : 0;
+      currentStartTime = startDateTime.getTime();
+    } else if (mode === 'interval') {
+      const date = postDate.value;
+      const time = postTime.value;
+      const startDateTime = new Date(`${date}T${time}`);
+      currentStartTime = startDateTime.getTime();
+      interval = parseInt(intervalMinutes.value) * 60 * 1000;
+    } else if (mode === 'continuous') {
+      currentStartTime = Date.now();
+      interval = 0;
+    }
 
-      const groupArray = Array.from(selectedGroups);
-      posts.forEach((post, postIdx) => {
-        groupArray.forEach((groupId, groupIdx) => {
-          const totalIndex = postIdx * groupArray.length + groupIdx;
-          schedules.push({
-            post: post,
-            groups: [groupId],
-            images: [...selectedImages],
-            scheduledTime: currentStartTime + (totalIndex * interval),
-            status: 'pending',
-            postIndex: postIdx
-          });
+    const groupArray = Array.from(selectedGroups);
+    posts.forEach((post, postIdx) => {
+      const selectedIndexes = Array.isArray(imagesByPost[postIdx]) ? imagesByPost[postIdx] : null;
+      const postImages = Array.isArray(selectedIndexes)
+        ? selectedIndexes.map(i => selectedImages[i]).filter(Boolean)
+        : [...selectedImages];
+      groupArray.forEach((groupId, groupIdx) => {
+        const totalIndex = postIdx * groupArray.length + groupIdx;
+        schedules.push({
+          post: post,
+          groups: [groupId],
+          images: postImages,
+          scheduledTime: currentStartTime + (totalIndex * interval),
+          status: 'pending',
+          postIndex: postIdx
         });
       });
-    }
+    });
 
     renderTimeline();
     addLog(`Đã lên lịch ${schedules.length} bài đăng`, 'success');
@@ -517,7 +651,9 @@ document.addEventListener('DOMContentLoaded', () => {
     posts = [];
     schedules = [];
     selectedImages = [];
+    imagesByPost = [];
     renderImagePreviews();
+    renderPostImageSections();
     selectedGroups.clear();
     postedCount = 0;
     fileInput.value = '';

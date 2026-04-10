@@ -130,6 +130,7 @@
               <label>Chế độ đăng bài:</label>
               <select id="scheduleMode">
                 <option value="interval">Theo khoảng thời gian</option>
+                <option value="continuous">Đăng liên tục</option>
               </select>
             </div>
 
@@ -140,14 +141,23 @@
 
             <div class="form-group" id="timeGroup">
               <label>Giờ đăng:</label>
-              <input type="time" id="postTime" value="09:00" />
+              <input type="time" id="postTime" />
             </div>
 
             <div class="form-group" id="intervalGroup" style="display: none">
               <label>Khoảng cách (phút):</label>
-              <input type="number" id="intervalMinutes" value="60" min="5" />
+              <input type="number" id="intervalMinutes" value="2" min="1" />
+            </div>
+            <div class="form-group" id="continuousNote" style="display: none; font-size: 0.95em; color: #555;">
+              <small>Bắt đầu ngay sau khi nhấn nút, các bài sau đăng liên tục theo khoảng cách phía trên.</small>
             </div>
           </div>
+        </section>
+
+        <section class="per-post-image-section" style="display: none; margin-top: 20px;">
+          <h2>Ảnh cho từng bài</h2>
+          <p class="description">Tùy chỉnh ảnh riêng cho mỗi bài. Có thể chọn nhiều ảnh cho 1 bài.</p>
+          <div id="postImageContainer"></div>
         </section>
 
         <section class="control-section">
