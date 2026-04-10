@@ -125,37 +125,77 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; 
   }
 
-  if (request.action === 'scrapeGroups') {
+  if (request.action === 'scrapePersonalGroups') {
     const groups = [];
     const seenIds = new Set();
-    
-    const groupCards = document.querySelectorAll('div.x9f619.x193iq5w');
-    groupCards.forEach(card => {
-      const groupLink = card.querySelector('a[href*="/groups/"]:not([href*="?__tn__"])');
-      if (!groupLink) return;
+    let scrolls = 0;
+
+    const scrape = async () => {
+      const items = document.querySelectorAll('div.x1jx94hy.x1obq294.x5a5i1n.xde0f50.x15x8krk.x1olyfxc.x9f619.x78zum5.xdt5ytf.x1qughib.xyamay9.xv54qhq.x1l90r2v.xf7dkkf');
       
-      const match = groupLink.href.match(/facebook\.com\/groups\/([^/?]+)/);
-      if (!match) return;
-      
-      const groupId = match[1];
-      if (seenIds.has(groupId)) return;
-      seenIds.add(groupId);
-      
-      let name = groupLink.textContent.trim();
-      if (!name) {
-        const nameEl = card.querySelector('[dir="auto"]');
-        if (nameEl) name = nameEl.textContent.trim();
+      items.forEach(item => {
+        const link = item.querySelector('a[role="link"]');
+        if (!link) return;
+        
+        const href = link.href;
+        const name = link.textContent.trim();
+        const match = href.match(/facebook\.com\/groups\/([^/?]+)/);
+        if (match) {
+          const id = match[1];
+          if (!seenIds.has(id)) {
+            seenIds.add(id);
+            groups.push({ id, name, url: href });
+          }
+        }
+      });
+
+      if (scrolls < 10) {
+        window.scrollTo(0, document.body.scrollHeight);
+        scrolls++;
+        setTimeout(scrape, 1500);
+      } else {
+        sendResponse({ groups });
       }
+    };
+
+    scrape();
+    return true;
+  }
+
+  if (request.action === 'scrapeSearchGroups') {
+    const groups = [];
+    const seenIds = new Set();
+    let scrolls = 0;
+
+    const scrape = async () => {
+      const items = document.querySelectorAll('div.x1n2onr6.x1ja2u2z.x1jx94hy.xw5cjc7.x1dmpuos.x1vsv7so.xau1kf4.x9f619.xh8yej3.x6ikm8r.x10wlt62.xquyuld');
       
-      const joinBtn = card.querySelector('[role="button"]');
-      const hasJoinButton = joinBtn && joinBtn.textContent.includes('Tham gia');
-      
-      if (name || groupId) {
-        groups.push({ id: groupId, name: name || groupId, hasJoin: hasJoinButton });
+      items.forEach(item => {
+        const link = item.querySelector('a[aria-hidden="true"]');
+        if (!link) return;
+        
+        const href = link.href;
+        const name = link.textContent.trim();
+        const match = href.match(/facebook\.com\/groups\/([^/?]+)/);
+        if (match) {
+          const id = match[1];
+          if (!seenIds.has(id)) {
+            seenIds.add(id);
+            groups.push({ id, name, url: href });
+          }
+        }
+      });
+
+      if (scrolls < 10) {
+        window.scrollTo(0, document.body.scrollHeight);
+        scrolls++;
+        setTimeout(scrape, 1500);
+      } else {
+        sendResponse({ groups });
       }
-    });
-    
-    sendResponse({ groups: groups });
+    };
+
+    scrape();
     return true;
   }
 

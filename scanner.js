@@ -186,13 +186,13 @@ document.addEventListener('DOMContentLoaded', function() {
     
     try {
       // Create tab and inject script manually
-      // Create tab in background to not interrupt user
-      var tab = await chrome.tabs.create({ url: searchUrl, active: false });
+      // Focus the new search tab as requested
+      var tab = await chrome.tabs.create({ url: searchUrl, active: true });
       currentTabId = tab.id;
-      addLog('Đã mở trang tìm kiếm (chạy ngầm): ' + keyword, 'info');
-      addLog('Đợi 5 giây để trang tải trong nền...', 'info');
+      addLog('Đã mở trang tìm kiếm: ' + keyword, 'info');
+      addLog('Đợi 5 giây để trang tải...', 'info');
       
-      // Wait longer for background tab to load
+      // Wait for page to load
       await new Promise(resolve => setTimeout(resolve, 5000));
       
       // Inject content script manually

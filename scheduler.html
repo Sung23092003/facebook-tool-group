@@ -73,16 +73,39 @@
       </section>
 
       <section class="action-section">
+        <h2>🔍 Quét Groups</h2>
+        <p class="description">Upload file txt chứa từ khóa để tìm group của bạn, hoặc để trống để quét toàn bộ group đã tham gia.</p>
+        
+        <div class="upload-area" id="scanUploadArea">
+          <input type="file" id="keywordFileInput" accept=".txt" hidden>
+          <div class="upload-content">
+            <span class="icon">🔍</span>
+            <p>Kéo thả file từ khóa (.txt) vào đây hoặc click để chọn</p>
+          </div>
+        </div>
+        
+        <div class="file-info" id="keywordFileInfo" style="display: none; margin-bottom: 10px;">
+          <span class="filename" id="keywordFilename"></span>
+          <button class="btn-remove" id="btnRemoveKeyword">✕</button>
+        </div>
+
+        <button class="btn-primary" id="btnScanGroup" style="width: 100%; margin-top: 10px;">🔍 Bắt đầu Quét Group</button>
+      </section>
+
+      <section class="action-section">
         <h2>📋 Chọn Groups để đăng</h2>
         <p class="description">Chọn các group đã lưu để đăng bài</p>
         
-        <div class="group-list" id="groupList">
-          <p class="empty-message">Chưa có group nào. Vui lòng quét group trước.</p>
+        <div class="group-list-container">
+          <div class="group-list" id="groupList">
+            <p class="empty-message">Chưa có group nào. Vui lòng quét group trước.</p>
+          </div>
         </div>
         
-        <div class="form-group">
-          <button class="btn-secondary" id="btnSelectAll">Chọn tất cả</button>
-          <button class="btn-secondary" id="btnDeselectAll">Bỏ chọn tất cả</button>
+        <div class="form-group" style="margin-top: 10px; display: flex; gap: 10px;">
+          <button class="btn-secondary" id="btnSelectAll" style="flex: 1;">Chọn tất cả</button>
+          <button class="btn-secondary" id="btnDeselectAll" style="flex: 1;">Bỏ chọn tất cả</button>
+          <button class="btn-danger" id="btnClearGroups" style="flex: 1;">Làm trống danh sách</button>
         </div>
       </section>
 

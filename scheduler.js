@@ -31,7 +31,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const timelineList = document.getElementById('timelineList');
   const logContainer = document.getElementById('logContainer');
 
+  const scanUploadArea = document.getElementById('scanUploadArea');
+  const keywordFileInput = document.getElementById('keywordFileInput');
+  const keywordFileInfo = document.getElementById('keywordFileInfo');
+  const keywordFilename = document.getElementById('keywordFilename');
+  const btnRemoveKeyword = document.getElementById('btnRemoveKeyword');
+  const btnScanGroup = document.getElementById('btnScanGroup');
+
+  const btnClearGroups = document.getElementById('btnClearGroups');
+
   let posts = [];
+  let keywords = [];
   let selectedGroups = new Set();
   let schedules = [];
   let isScheduled = false;
@@ -104,6 +114,138 @@ document.addEventListener('DOMContentLoaded', () => {
     intervalGroup.style.display = mode === 'interval' ? 'block' : 'none';
   });
 
+  scanUploadArea.addEventListener('click', () => keywordFileInput.click());
+  
+  scanUploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    scanUploadArea.classList.add('dragover');
+  });
+  
+  scanUploadArea.addEventListener('dragleave', () => {
+    scanUploadArea.classList.remove('dragover');
+  });
+  
+  scanUploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    scanUploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+      handleKeywordFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  keywordFileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      handleKeywordFile(e.target.files[0]);
+    }
+  });
+
+  function handleKeywordFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      keywords = e.target.result.split('\n')
+        .map(k => k.trim())
+        .filter(k => k.length > 0);
+      
+      keywordFilename.textContent = file.name;
+      keywordFileInfo.style.display = 'flex';
+      addLog(`Đã tải ${keywords.length} từ khóa để quét group`, 'info');
+    };
+    reader.readAsText(file);
+  }
+
+  btnRemoveKeyword.addEventListener('click', () => {
+    keywords = [];
+    keywordFileInput.value = '';
+    keywordFileInfo.style.display = 'none';
+    addLog('Đã xóa file từ khóa', 'info');
+  });
+
+  btnClearGroups.addEventListener('click', () => {
+    if (confirm('Bạn có chắc chắn muốn xóa toàn bộ danh sách group?')) {
+      chrome.storage.local.set({ groups: [] }, () => {
+        selectedGroups.clear();
+        loadGroups();
+        updateStats();
+        addLog('Đã xóa toàn bộ group đã lưu', 'warning');
+      });
+    }
+  });
+
+  btnScanGroup.addEventListener('click', startScanGroups);
+
+  async function startScanGroups() {
+    btnScanGroup.disabled = true;
+    addLog('Bắt đầu quét group...', 'info');
+    
+    let allScannedGroups = [];
+    const seenIds = new Set();
+
+    if (keywords.length === 0) {
+      // Default mode: Joined groups
+      const url = 'https://www.facebook.com/groups/joins/?nav_source=tab&ordering=viewer_added';
+      const results = await scanUrl(url, 'scrapePersonalGroups');
+      allScannedGroups = results;
+    } else {
+      // Keyword mode
+      for (const keyword of keywords) {
+        addLog(`Đang quét cho từ khóa: ${keyword}...`, 'info');
+        const searchUrl = `https://www.facebook.com/groups/search/groups?q=${encodeURIComponent(keyword)}&filters=eyJteV9ncm91cHM6MCI6IntcIm5hbWVcIjpcIm15X2dyb3Vwc1wiLFwiYXJnc1wiOlwiXCJ9In0%3D`;
+        const results = await scanUrl(searchUrl, 'scrapeSearchGroups');
+        
+        results.forEach(g => {
+          if (!seenIds.has(g.id)) {
+            seenIds.add(g.id);
+            allScannedGroups.push(g);
+          }
+        });
+      }
+    }
+
+    // Save to local storage
+    chrome.storage.local.set({ groups: allScannedGroups }, () => {
+      addLog(`Đã quét xong. Tìm thấy ${allScannedGroups.length} groups. Dữ liệu được lưu trong Storage của Chrome.`, 'success');
+      loadGroups(true); // Load and select all
+      btnScanGroup.disabled = false;
+    });
+  }
+
+  async function scanUrl(url, action) {
+    try {
+      // Focus the new tab as requested
+      const tab = await chrome.tabs.create({ url, active: true });
+      
+      // Wait for page to load initial items
+      await new Promise(r => setTimeout(r, 6000));
+      
+      // Inject content script if not auto-injected
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['content.js']
+      });
+
+      const response = await chrome.tabs.sendMessage(tab.id, { action });
+      // We keep the tab open for a moment so user can see it, then close
+      setTimeout(() => chrome.tabs.remove(tab.id), 1000);
+      return response.groups || [];
+    } catch (err) {
+      addLog(`Lỗi khi quét ${url}: ${err.message}`, 'error');
+      return [];
+    }
+  }
+
+  function deleteGroup(groupId) {
+    chrome.storage.local.get(['groups'], (result) => {
+      let groups = result.groups || [];
+      groups = groups.filter(g => g.id !== groupId);
+      chrome.storage.local.set({ groups }, () => {
+        selectedGroups.delete(groupId);
+        loadGroups();
+        updateStats();
+        addLog(`Đã xóa group ${groupId}`, 'info');
+      });
+    });
+  }
+
   loadGroups();
   
   btnSelectAll.addEventListener('click', () => {
@@ -126,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnCancelSchedule.addEventListener('click', cancelSchedule);
   btnClearSchedule.addEventListener('click', clearSchedule);
 
-  function loadGroups() {
+  function loadGroups(selectAll = false) {
     chrome.storage.local.get(['groups'], (result) => {
       const groups = result.groups || [];
       if (groups.length === 0) {
@@ -135,11 +277,20 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       groupList.innerHTML = groups.map(group => `
-        <div class="group-item">
-          <input type="checkbox" class="group-checkbox" value="${group.id}" id="group_${group.id}">
-          <label for="group_${group.id}">${group.name || group.id}</label>
+        <div class="group-item" style="display: flex; justify-content: space-between; align-items: center; padding: 5px; border-bottom: 1px solid #eee;">
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <input type="checkbox" class="group-checkbox" value="${group.id}" id="group_${group.id}" ${selectAll ? 'checked' : ''}>
+            <label for="group_${group.id}">${group.name || group.id}</label>
+          </div>
+          <button class="btn-delete-small" data-id="${group.id}" style="background: none; border: none; color: #ff4d4f; cursor: pointer; padding: 5px;">✕</button>
         </div>
       `).join('');
+
+      if (selectAll) {
+        selectedGroups.clear();
+        groups.forEach(g => selectedGroups.add(g.id));
+        updateStats();
+      }
 
       document.querySelectorAll('.group-checkbox').forEach(cb => {
         cb.addEventListener('change', () => {
@@ -149,6 +300,14 @@ document.addEventListener('DOMContentLoaded', () => {
             selectedGroups.delete(cb.value);
           }
           updateStats();
+        });
+      });
+
+      document.querySelectorAll('.btn-delete-small').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const id = btn.getAttribute('data-id');
+          deleteGroup(id);
         });
       });
     });
