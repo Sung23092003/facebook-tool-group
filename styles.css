@@ -24,7 +24,7 @@ body {
 header {
   background: #fff;
   color: #111;
-  padding: 24px 32px;
+  padding: 20px;
   border-bottom: 1px solid #e0e0e0;
 }
 
@@ -40,12 +40,12 @@ nav {
 
 nav a {
   padding: 10px 20px;
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
+  color: rgb(10, 154, 236);
   text-decoration: none;
   border-radius: 8px;
   font-weight: 500;
   transition: all 0.3s;
+  border: 2px solid #166fe5;
 }
 
 nav a:hover {
@@ -53,12 +53,12 @@ nav a:hover {
 }
 
 nav a.active {
-  background: white;
-  color: #1877f2;
+  background: rgb(10, 154, 236);
+  color: #ffffff;
 }
 
 main {
-  padding: 32px;
+  padding: 20px;
 }
 
 section {
@@ -170,8 +170,21 @@ section h2 {
   resize: vertical;
 }
 
+.form-group-wrap{
+  display: flex;
+  justify-content: flex-start;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
 .form-group {
   margin-bottom: 16px;
+}
+
+.form-group--no-margin{
+  margin: 0 !important;
 }
 
 .form-group label {
